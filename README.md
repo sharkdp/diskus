@@ -65,8 +65,9 @@ You can download the latest Debian package from the
 [release page](https://github.com/sharkdp/diskus/releases) and install it via `dpkg`:
 
 ``` bash
-wget "https://github.com/sharkdp/diskus/releases/download/v0.9.0/diskus_0.9.0_amd64.deb"
-sudo dpkg -i diskus_0.9.0_amd64.deb
+DISKUS_VERSION=$(curl -s https://api.github.com/repos/sharkdp/diskus/releases/latest | grep -oP '"tag_name": "\K[^"]+' | tr -d 'v')
+curl -L -o /tmp/diskus.deb "https://github.com/sharkdp/diskus/releases/download/v${DISKUS_VERSION}/diskus_${DISKUS_VERSION}_amd64.deb"
+sudo dpkg -i /tmp/diskus.deb
 ```
 
 ### On Arch-based systems
