@@ -75,6 +75,13 @@ fn main() {
                 .help("Do not hide filesystem errors"),
         )
         .arg(
+            Arg::new("dereference")
+                .long("dereference")
+                .short('L')
+                .action(ArgAction::SetTrue)
+                .help("Follow symbolic links and count their targets"),
+        )
+        .arg(
             Arg::new("directories")
                 .long("directories")
                 .value_name("mode")
@@ -128,7 +135,8 @@ fn main() {
 
     let mut disk_usage = DiskUsage::new(paths)
         .count_type(count_type)
-        .directories(directories);
+        .directories(directories)
+        .dereference(matches.get_flag("dereference"));
     if let Some(n) = num_workers {
         disk_usage = disk_usage.num_workers(n);
     }

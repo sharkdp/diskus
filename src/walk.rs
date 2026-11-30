@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::thread;
 
 use crossbeam_channel as channel;
@@ -8,7 +9,7 @@ use crossbeam_channel as channel;
 use rayon::{self, prelude::*};
 
 use crate::filesize::CountType;
-use crate::unique_id::{generate_unique_id, UniqueID};
+use crate::unique_id::{generate_unique_id, resolved_id, UniqueID};
 
 /// Specifies whether directory sizes should be counted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -87,9 +88,23 @@ fn walk(
     entries: &[PathBuf],
     filesize_type: CountType,
     directories: Directories,
+    visited: Option<&Mutex<HashSet<UniqueID>>>,
 ) {
     entries.into_par_iter().for_each_with(tx, |tx_ref, entry| {
-        if let Ok(metadata) = entry.symlink_metadata() {
+        let metadata = if let Some(visited) = visited {
+            entry.metadata().and_then(|metadata| {
+                let id = resolved_id(entry, &metadata)?;
+                // Register directories before descending so a link back cannot start another walk.
+                Ok(visited.lock().unwrap().insert(id).then_some(metadata))
+            })
+        } else {
+            entry.symlink_metadata().map(Some)
+        };
+
+        if let Ok(metadata) = metadata {
+            let Some(metadata) = metadata else {
+                return;
+            };
             let is_dir = metadata.is_dir();
 
             let should_count = match directories {
@@ -103,7 +118,11 @@ fn walk(
             };
 
             if should_count {
-                let unique_id = generate_unique_id(&metadata);
+                let unique_id = if visited.is_none() {
+                    generate_unique_id(&metadata)
+                } else {
+                    None
+                };
                 let size = filesize_type.size(&metadata);
                 tx_ref.send(Message::SizeEntry(unique_id, size)).unwrap();
             }
@@ -125,7 +144,13 @@ fn walk(
                     }
                 }
 
-                walk(tx_ref.clone(), &children[..], filesize_type, directories);
+                walk(
+                    tx_ref.clone(),
+                    &children[..],
+                    filesize_type,
+                    directories,
+                    visited,
+                );
             };
         } else {
             tx_ref
@@ -143,6 +168,7 @@ pub struct DiskUsage {
     num_workers: usize,
     count_type: CountType,
     directories: Directories,
+    dereference: bool,
 }
 
 impl DiskUsage {
@@ -156,6 +182,7 @@ impl DiskUsage {
             num_workers: Self::default_num_workers(),
             count_type: CountType::default(),
             directories: Directories::default(),
+            dereference: false,
         }
     }
 
@@ -198,6 +225,12 @@ impl DiskUsage {
     /// Set whether to count directory sizes.
     pub fn directories(mut self, directories: Directories) -> Self {
         self.directories = directories;
+        self
+    }
+
+    /// Follow symbolic links and count each resolved target once. Disabled by default.
+    pub fn dereference(mut self, dereference: bool) -> Self {
+        self.dereference = dereference;
         self
     }
 
@@ -246,12 +279,14 @@ impl DiskUsage {
             .num_threads(self.num_workers)
             .build()
             .unwrap();
+        let visited = self.dereference.then(Mutex::default);
         pool.install(|| {
             walk(
                 tx,
                 &self.root_directories,
                 self.count_type,
                 self.directories,
+                visited.as_ref(),
             )
         });
 

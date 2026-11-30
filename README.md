@@ -129,12 +129,15 @@ cargo install diskus
 
 You can override this with `--directories=included` or `--directories=excluded`.
 
+Use `-L` or `--dereference` to follow symbolic links. The walk skips targets it
+has already visited, which also stops directory symlink cycles.
+
 ## Windows caveats
 
-Windows-internal tools such as Powershell, Explorer or `dir` are not respecting hardlinks or
-junction points when determining the size of a directory. `diskus` does the same and counts
-such entries multiple times (on Unix systems, multiple hardlinks to a single file are counted
-just once).
+On Windows, `diskus` counts each hard link separately, like PowerShell,
+Explorer, and `dir`. On Unix, it counts each hard-linked file once.
+With `--dereference`, Windows traversal follows junctions and skips aliases
+that resolve to a path it has already visited.
 
 ## License
 
