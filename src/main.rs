@@ -7,7 +7,11 @@ use num_format::{Locale, ToFormattedString};
 
 use diskus::{CountType, Directories, DiskUsage, DiskUsageResult, Error};
 
-fn print_result(result: &DiskUsageResult, size_format: FormatSizeOptions, verbose: bool) {
+fn print_result(
+    result: &DiskUsageResult,
+    size_format: Option<FormatSizeOptions>,
+    verbose: bool,
+) {
     if verbose {
         for err in result.errors() {
             match err {
@@ -32,7 +36,7 @@ fn print_result(result: &DiskUsageResult, size_format: FormatSizeOptions, verbos
     }
 
     let size = result.ignore_errors().size_in_bytes();
-    if stdout().is_terminal() {
+    if let Some(size_format) = size_format {
         println!(
             "{} ({:} bytes)",
             format_size(size, size_format),
@@ -63,9 +67,9 @@ fn main() {
             Arg::new("size-format")
                 .long("size-format")
                 .value_name("type")
-                .value_parser(PossibleValuesParser::new(["decimal", "binary"]))
-                .default_value("decimal")
-                .help("Output format for file sizes (decimal: MB, binary: MiB)"),
+                .value_parser(PossibleValuesParser::new(["auto", "plain", "decimal", "binary"]))
+                .default_value("auto")
+                .help("Output format (auto: decimal for terminals, plain otherwise)"),
         )
         .arg(
             Arg::new("verbose")
@@ -114,8 +118,10 @@ fn main() {
     let count_type = CountType::DiskUsage;
 
     let size_format = match matches.get_one::<String>("size-format").map(|s| s.as_str()) {
-        Some("decimal") => DECIMAL,
-        _ => BINARY,
+        Some("decimal") => Some(DECIMAL),
+        Some("binary") => Some(BINARY),
+        Some("auto") if stdout().is_terminal() => Some(DECIMAL),
+        _ => None,
     };
 
     let verbose = matches.get_flag("verbose");
