@@ -120,6 +120,19 @@ If you have Rust 1.76 or higher, you can install `diskus` from source via `cargo
 cargo install diskus
 ```
 
+## Output format
+
+When standard output is a terminal, `diskus` prints a human-readable size followed by the
+exact byte count. When output is redirected or piped, it prints only the byte count by default.
+
+Override the default `--size-format=auto` with `plain` for raw bytes everywhere,
+`decimal` for decimal units (MB), or `binary` for binary units (MiB).
+Explicit `decimal` and `binary` apply the format even when piped:
+
+```sh
+diskus --size-format=binary | cat
+```
+
 ## Directory counting
 
 `diskus` matches the behavior of `du` regarding directory entries:
