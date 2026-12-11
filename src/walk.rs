@@ -153,31 +153,28 @@ impl DiskUsage {
                 .into_iter()
                 .map(|p| p.as_ref().to_path_buf())
                 .collect(),
-            num_workers: Self::default_num_workers(),
+            num_workers: Self::default_num_workers(
+                thread::available_parallelism().map_or(1, |n| n.get()),
+            ),
             count_type: CountType::default(),
             directories: Directories::default(),
         }
     }
 
-    /// Returns the default number of workers (3 × number of CPU cores).
+    /// Returns the default number of workers (3 × number of CPU cores, capped at 64).
     ///
     /// This is a good tradeoff between cold-cache and warm-cache performance.
     /// For cold disk caches, more threads help the IO scheduler plan ahead.
     /// For warm caches, too many threads add synchronization overhead.
     ///
     /// <https://github.com/sharkdp/diskus/issues/38#issuecomment-612772867>
-    fn default_num_workers() -> usize {
-        3 * std::thread::available_parallelism()
-            .map(|n| n.get())
-            .unwrap_or(1)
-            // To limit startup overhead on massively parallel machines, don't use more than 64 threads
-            .min(64)
+    fn default_num_workers(num_cores: usize) -> usize {
+        (3 * num_cores).min(64)
     }
 
     /// Set the number of workers to use for parallel traversal.
     ///
-    /// By default, this is set to three times the number of CPU cores, which
-    /// results in a good performance tradeoff for both cold and warm disk caches.
+    /// By default, this is set to three times the number of CPU cores, capped at 64.
     pub fn num_workers(mut self, num_workers: usize) -> Self {
         self.num_workers = num_workers;
         self
@@ -256,5 +253,16 @@ impl DiskUsage {
         });
 
         receiver_thread.join().unwrap()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::DiskUsage;
+
+    #[test]
+    fn caps_the_default_worker_count() {
+        assert_eq!(DiskUsage::default_num_workers(21), 63);
+        assert_eq!(DiskUsage::default_num_workers(22), 64);
     }
 }

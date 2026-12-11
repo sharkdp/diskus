@@ -57,7 +57,7 @@ fn main() {
                 .long("threads")
                 .short('j')
                 .value_name("N")
-                .help("Set the number of threads (default: 3 x num cores)"),
+                .help("Set the number of threads (default: 3 x num cores, capped at 64)"),
         )
         .arg(
             Arg::new("size-format")
