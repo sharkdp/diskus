@@ -50,6 +50,7 @@ fn main() {
         .arg(
             Arg::new("path")
                 .action(ArgAction::Append)
+                .value_parser(clap::value_parser!(PathBuf))
                 .help("List of filesystem paths"),
         )
         .arg(
@@ -99,8 +100,8 @@ fn main() {
         .and_then(|t| t.parse().ok());
 
     let paths: Vec<PathBuf> = matches
-        .get_many::<String>("path")
-        .map(|paths| paths.map(PathBuf::from).collect())
+        .get_many::<PathBuf>("path")
+        .map(|paths| paths.cloned().collect())
         .unwrap_or_else(|| vec![PathBuf::from(".")]);
 
     #[cfg(not(windows))]
