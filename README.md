@@ -109,6 +109,15 @@ nix-env -iA nixos.diskus
 
 Or add it to `environment.systemPackages` in your `configuration.nix`.
 
+### Via conda-forge
+
+Install [diskus from conda-forge](https://anaconda.org/conda-forge/diskus)
+with Pixi:
+
+``` bash
+pixi global install --channel conda-forge diskus
+```
+
 ### On other systems
 
 Check out the [release page](https://github.com/sharkdp/diskus/releases) for binary builds.
