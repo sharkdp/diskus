@@ -120,6 +120,24 @@ If you have Rust 1.76 or higher, you can install `diskus` from source via `cargo
 cargo install diskus
 ```
 
+## One result per path
+
+Passing multiple paths to `diskus` prints one combined total. To print one
+size per immediate entry in a directory, run one invocation per path.
+With GNU `find` and `xargs`:
+
+```sh
+find . -mindepth 1 -maxdepth 1 -print0 | xargs -0 -r -n 1 diskus -b --
+```
+
+This passes each path directly to `diskus`, without quoting it inside
+a separate shell command. The NUL separator keeps names with spaces
+or newlines intact. The `-r` option skips the command when there are no
+entries, so `diskus` does not fall back to measuring the current directory. Here `-b` measures
+apparent size rather than space allocated on disk; omit it for disk
+usage. Piping the output to another command gives one raw byte count
+per line, without filenames.
+
 ## Directory counting
 
 `diskus` matches the behavior of `du` regarding directory entries:
